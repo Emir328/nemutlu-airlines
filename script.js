@@ -26,10 +26,11 @@ var M=[
 ];
 var CATS=["Popüler","Dar Gövde","Geniş Gövde","Bölgesel","Özel Jet"];
 
+var START_CASH=7.5e9;
 var STARTERS=[
   {id:"regional",name:"Bölgesel Bağlantı",desc:"Anadolu hatlarına odaklanır · 1x Anadolu AR-20",mIdx:0,dest:"Ankara",bonus:0},
-  {id:"euro",name:"Avrupa Koridoru",desc:"Dış hat odaklı başlangıç · 1x Bozkurt BK-8",mIdx:1,dest:"Berlin",bonus:15e9},
-  {id:"vip",name:"Butik & VIP",desc:"Yüksek marjlı charter · 1x YıldızJet YJ-10",mIdx:6,dest:"Dubai",bonus:25e9}
+  {id:"euro",name:"Avrupa Koridoru",desc:"Dış hat odaklı başlangıç · 1x Bozkurt BK-8",mIdx:1,dest:"Berlin",bonus:2.5e9},
+  {id:"vip",name:"Butik & VIP",desc:"Yüksek marjlı charter · 1x YıldızJet YJ-10",mIdx:6,dest:"Dubai",bonus:4.5e9}
 ];
 
 function planeArtSvg(c,pn){
@@ -106,12 +107,12 @@ function seedLandings(){
 }
 function newS(){
   var s={
-    money:200e9,min:360,day:0,today:0,dl:0,dp:0,df:0,legs:0,nid:0,
+    money:START_CASH,min:360,day:0,today:0,dl:0,dp:0,df:0,legs:0,nid:0,
     pil:18,cab:30,lv:{t:0,h:0,c:0},sp:{},loans:[],
     led:{rev:0,cost:0,sp:0,sal:0,loan:0},vip:[],planes:[],
     bases:["İstanbul"],activeBase:"İstanbul",landings:seedLandings(),
     company:{name:"Nemutlu Airlines",code:"NA",focus:"regional",step:0,done:false},
-    tab:"home",ui:{cat:"Popüler",mt:"Avrupa",sub:{spons:"Ulusal Lig",bank:"Krediler",base:"Üsler"},q:"",la:[2e9,5e9,1e10],vs:0,newr:false,np:0,nd:"Malaga",nb:"İzmir"}
+    tab:"home",ui:{cat:"Popüler",mt:"Avrupa",sub:{spons:"Ulusal Lig",bank:"Krediler",base:"Üsler"},q:"",la:[5e8,1e9,2e9],vs:0,newr:false,np:0,nd:"Malaga",nb:"İzmir"}
   };
   s.vip=[mkv(),mkv()];
   [["Ankara",1535],["Malaga",1146],["Dublin",1816]].forEach(function(item,idx){
@@ -163,7 +164,7 @@ function leg(p){
 function fixc(p){return M[p.m].p*0.004*(1-S.lv.h*0.12)}
 function rep(){var b=0;OF.forEach(function(o,i){if(S.sp[i])b+=o[3]});return Math.min(100,Math.round(50+S.legs/10+b))}
 function crs(){return Math.min(1000,500+S.day*8+Math.floor(S.legs/5)+(S.cb||0))}
-function ceil(){var f=S.planes.reduce(function(a,p){return a+M[p.m].p*0.5},0);return(6e9+f)*(crs()/500)}
+function ceil(){var f=S.planes.reduce(function(a,p){return a+M[p.m].p*0.5},0);return(1.5e9+f)*(crs()/500)}
 function used(){return S.loans.reduce(function(a,l){return a+l.amt},0)}
 function UP(k){return({t:1.8e9,h:1.1e9,c:9e8})[k]*Math.pow(2.2,S.lv[k])}
 function baseCost(){return 6.5e9*Math.pow(1.35,Math.max(0,S.bases.length-1))}
@@ -205,7 +206,7 @@ A.stFinish=function(){
   S.company.name=rawName;
   S.company.code=rawCode;
   S.company.done=true;
-  S.money=200e9+st.bonus;
+  S.money=START_CASH+st.bonus;
   S.day=0;S.min=360;S.today=0;S.dl=0;S.dp=0;S.df=0;S.legs=0;
   S.bases=[hub];S.activeBase=hub;S.planes=[];S.loans=[];S.sp={};
   S.led={rev:0,cost:0,sp:0,sal:0,loan:0};
@@ -290,7 +291,7 @@ function baseT(){var t=S.ui.sub.base,lv=S.lv,s=seg("base",["Üsler","Geliştirme
 function sponsT(){var t=S.ui.sub.spons,tabs=["Ulusal Lig","Spor ve Etkinlik","Markalar","Reklam","Sözleşmelerim"],get=0,pay=S.loans.reduce(function(a,l){return a+l.inst},0)+S.pil*12e6+S.cab*5e6;OF.forEach(function(o,i){if(S.sp[i])get+=o[2]});var list=OF.map(function(o,i){return[o,i]}).filter(function(x){return t==="Sözleşmelerim"?S.sp[x[1]]:x[0][0]===t}).map(function(x){var o=x[0],i=x[1];return'<div class="card row sp"><div><b>'+o[1]+'</b><div class="mut">Aylık '+mon(o[2])+'</div><div class="g">İtibar +'+o[3]+'</div></div><button class="'+(S.sp[i]?"gh":"gr")+'" data-a="sp" data-v="'+i+'">'+(S.sp[i]?"İptal":"Anlaş")+'</button></div>'}).join("")||'<div class="card mut">Sözleşme yok.</div>';var lg=t==="Ulusal Lig"?'<div class="card"><b>Ulusal Lig</b> <span class="mut">8. sezon</span><table><tr><th>#</th><th>Kulüp</th><th>P</th></tr>'+LG.map(function(c,i){return'<tr'+(i<3?' class="hl"':"")+'><td>'+(i+1)+'</td><td>'+c[0]+'</td><td><b>'+c[1]+'</b></td></tr>'}).join("")+'</table></div>':"";return seg("spons",tabs)+'<div class="row sp mut" style="margin-bottom:8px"><span>Ödediğin <b class="r">'+mon(pay)+'/ay</b></span><span>Aldığın <b class="g">'+mon(get)+'/ay</b></span></div><div class="grid"><div>'+lg+'</div><div>'+list+'</div></div>'}
 function vipT(){var v=S.vip[S.ui.vs]||S.vip[0],km=dist(S.activeBase||"İstanbul",v.b),k=1+0.2*S.lv.c,fee=(4.5e6+km*v.pax*950)*k;var jets=S.planes.map(function(p,i){return[p,i]}).filter(function(x){return isP(x[0])});var leftHtml=S.vip.map(function(q,i){var f=(4.5e6+dist(S.activeBase||"İstanbul",q.b)*q.pax*950)*k;return'<div class="card" data-a="vs" data-v="'+i+'" style="cursor:pointer;'+(i===S.ui.vs?"border:2px solid var(--ac)":"")+'"><span class="tag" style="background:#ede4ff;color:#6d28d9">'+q.c+'</span><div class="row sp" style="margin-top:6px"><b>'+q.n+'</b><b class="g">'+mon(f)+'</b></div><div class="mut">'+CT[S.activeBase||"İstanbul"][0]+' → '+CT[q.b][0]+' · '+q.pax+' kişi</div></div>'}).join("");var rightHtml=jets.length?jets.map(function(x){var p=x[0],mod=M[p.m],ok=!(p.busy>0)&&mod.k>=km&&mod.s>=v.pax;return'<div class="card row sp"><div><b>'+tail(p)+' · '+mod.pn+'</b><div class="mut">'+mod.n+' · '+mod.s+' koltuk</div></div><button data-a="vg" data-v="'+x[1]+'" '+(ok?"":"disabled")+'>Onayla</button></div>'}).join(""):'<div class="card mut">Özel jetin yok. <button class="gh" data-a="go" data-v="shop">Mağazadan al</button></div>';return'<div class="grid"><div><div class="bh2"><b>VIP</b>Talepler '+S.vip.length+'</div><div style="margin-top:8px">'+leftHtml+'</div></div><div><div class="row" style="margin-bottom:8px"><div class="st" style="flex:1"><small>Mesafe</small><b>'+Math.round(km)+' km</b></div><div class="st" style="flex:1"><small>Ücret</small><b class="g">'+tl(fee)+'</b></div></div>'+rightHtml+'</div></div>'}
 function gauge(sc){var a=-90+sc/1000*180,col=sc<550?"#e5484d":sc<700?"#f5a524":sc<850?"#8ccf4d":"#16a34a";return'<svg viewBox="0 0 200 110" style="width:70%;display:block;margin:0 auto"><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="#cbd5e1" stroke-width="16" stroke-linecap="round"/><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="'+col+'" stroke-width="16" stroke-linecap="round" stroke-dasharray="'+(sc/1000*251)+' 300"/><line x1="100" y1="100" x2="100" y2="36" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" transform="rotate('+a+' 100 100)"/><circle cx="100" cy="100" r="6" fill="#1e293b"/></svg>'}
-function bankT2(){var t=S.ui.sub.bank,s=seg("bank",["Krediler","Nakit Akışı"]);if(t==="Nakit Akışı"){var L=S.led;return s+'<div class="card"><b>Toplam Nakit Akışı</b>'+[["Bilet geliri",L.rev],["Yakıt ve uçuş giderleri",-L.cost],["Sponsor geliri",L.sp],["Maaşlar",-L.sal],["Kredi taksitleri",-L.loan]].map(function(x){return'<div class="row sp" style="padding:7px 0;border-top:1px solid var(--ln)"><span>'+x[0]+'</span><b class="'+(x[1]>=0?"g":"r")+'">'+mon(x[1])+'</b></div>'}).join("")+'</div>'}var sc=crs(),lb=sc<550?"Düşük":sc<700?"Orta":sc<850?"İyi":"Çok iyi",mi=S.loans.reduce(function(a,l){return a+l.inst},0),act=S.loans.length>0,cl=["b","g","o"];return s+'<div class="grid"><div><div class="bank"><b>'+cmpName()+'</b><div style="color:#bfdbfe;font-size:12px">Kurumsal ticari hesap</div><div class="chip"></div><small>KULLANILABİLİR BAKİYE</small><b class="big">'+tl(S.money)+'</b></div><div class="card" style="margin-top:10px">'+gauge(sc)+'<div style="text-align:center"><b style="font:700 30px ui-monospace,monospace">'+sc+'</b> <span class="tag ok">'+lb+'</span></div><div class="st3" style="margin-top:8px"><div class="st"><small>Borç tavanı</small><b>'+mon(ceil())+'</b></div><div class="st"><small>Kullanılan</small><b>'+mon(used())+'</b></div><div class="st"><small>Aylık taksit</small><b>'+mon(mi)+'</b></div></div></div>'+S.loans.map(function(l,i){var c=l.inst/30*l.left*1.03;return'<div class="card row sp"><div><b>'+LOAN[l.t][0]+'</b><div class="mut">'+mon(l.amt)+' · '+Math.ceil(l.left/30)+' ay kaldı</div></div><button class="am" data-a="pay" data-v="'+i+'" '+(S.money<c?"disabled":"")+'>Kapat '+mon(c)+'</button></div>'}).join("")+'</div><div>'+LOAN.map(function(L,i){var a=S.ui.la[i],r=L[2]/100,n=L[3],inst=a*r/(1-Math.pow(1+r,-n)),ok=!act&&a<=ceil();return'<div class="card lc"><div class="lh '+cl[i]+'"><b>'+L[0]+'</b><small>'+L[1]+'</small></div><div><div class="row sp"><b style="font-size:24px">%'+String(L[2]).replace(".",",")+'</b><span class="mut">aylık faiz · '+n+' ay</span></div><div class="row sp" style="margin:7px 0"><span class="mut">Tutar</span><select data-s="la'+i+'">'+[1e9,2e9,5e9,1e10,2e10,4e10].map(function(x){return'<option value="'+i+','+x+'"'+(x===a?" selected":"")+'>'+mon(x)+'</option>'}).join("")+'</select></div><div class="row sp"><span class="mut">Aylık taksit</span><b>'+mon(inst)+'</b></div><button class="'+(i===1?"gr":i===2?"am":"")+'" data-a="ln" data-v="'+i+'" style="width:100%;margin-top:9px" '+(ok?"":"disabled")+'>'+(a>ceil()?"Tavan aşıldı":"Krediyi Kullan")+'</button></div></div>'}).join("")+'</div></div>'}
+function bankT2(){var t=S.ui.sub.bank,s=seg("bank",["Krediler","Nakit Akışı"]);if(t==="Nakit Akışı"){var L=S.led;return s+'<div class="card"><b>Toplam Nakit Akışı</b>'+[["Bilet geliri",L.rev],["Yakıt ve uçuş giderleri",-L.cost],["Sponsor geliri",L.sp],["Maaşlar",-L.sal],["Kredi taksitleri",-L.loan]].map(function(x){return'<div class="row sp" style="padding:7px 0;border-top:1px solid var(--ln)"><span>'+x[0]+'</span><b class="'+(x[1]>=0?"g":"r")+'">'+mon(x[1])+'</b></div>'}).join("")+'</div>'}var sc=crs(),lb=sc<550?"Düşük":sc<700?"Orta":sc<850?"İyi":"Çok iyi",mi=S.loans.reduce(function(a,l){return a+l.inst},0),act=S.loans.length>0,cl=["b","g","o"];return s+'<div class="grid"><div><div class="bank"><b>'+cmpName()+'</b><div style="color:#bfdbfe;font-size:12px">Kurumsal ticari hesap</div><div class="chip"></div><small>KULLANILABİLİR BAKİYE</small><b class="big">'+tl(S.money)+'</b></div><div class="card" style="margin-top:10px">'+gauge(sc)+'<div style="text-align:center"><b style="font:700 30px ui-monospace,monospace">'+sc+'</b> <span class="tag ok">'+lb+'</span></div><div class="st3" style="margin-top:8px"><div class="st"><small>Borç tavanı</small><b>'+mon(ceil())+'</b></div><div class="st"><small>Kullanılan</small><b>'+mon(used())+'</b></div><div class="st"><small>Aylık taksit</small><b>'+mon(mi)+'</b></div></div></div>'+S.loans.map(function(l,i){var c=l.inst/30*l.left*1.03;return'<div class="card row sp"><div><b>'+LOAN[l.t][0]+'</b><div class="mut">'+mon(l.amt)+' · '+Math.ceil(l.left/30)+' ay kaldı</div></div><button class="am" data-a="pay" data-v="'+i+'" '+(S.money<c?"disabled":"")+'>Kapat '+mon(c)+'</button></div>'}).join("")+'</div><div>'+LOAN.map(function(L,i){var a=S.ui.la[i],r=L[2]/100,n=L[3],inst=a*r/(1-Math.pow(1+r,-n)),ok=!act&&a<=ceil();return'<div class="card lc"><div class="lh '+cl[i]+'"><b>'+L[0]+'</b><small>'+L[1]+'</small></div><div><div class="row sp"><b style="font-size:24px">%'+String(L[2]).replace(".",",")+'</b><span class="mut">aylık faiz · '+n+' ay</span></div><div class="row sp" style="margin:7px 0"><span class="mut">Tutar</span><select data-s="la'+i+'">'+[250e6,500e6,1e9,2e9,4e9,8e9].map(function(x){return'<option value="'+i+','+x+'"'+(x===a?" selected":"")+'>'+mon(x)+'</option>'}).join("")+'</select></div><div class="row sp"><span class="mut">Aylık taksit</span><b>'+mon(inst)+'</b></div><button class="'+(i===1?"gr":i===2?"am":"")+'" data-a="ln" data-v="'+i+'" style="width:100%;margin-top:9px" '+(ok?"":"disabled")+'>'+(a>ceil()?"Tavan aşıldı":"Krediyi Kullan")+'</button></div></div>'}).join("")+'</div></div>'}
 var VW={"Türkiye":[25,45,35,43],"Avrupa":[-12,60,24,60],"Dünya":[-80,70,15,60]};
 function px(v,lon,lat){return[(lon-v[0])/(v[1]-v[0])*400,(v[3]-lat)/(v[3]-v[2])*240]}
 function mapSvg(){var v=VW[S.ui.mt],o='<svg viewBox="0 0 400 240">',i;for(i=0;i<9;i++)o+='<line x1="0" x2="400" y1="'+(i*30)+'" y2="'+(i*30)+'" stroke="#163b6e"/><line y1="0" y2="240" x1="'+(i*50)+'" x2="'+(i*50)+'" stroke="#163b6e"/>';S.bases.forEach(function(bCity){var h=px(v,CT[bCity][2],CT[bCity][1]);rt().forEach(function(p){if((p.a||"İstanbul")!==bCity)return;var b=px(v,CT[p.b][2],CT[p.b][1]);o+='<line x1="'+h[0]+'" y1="'+h[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#fbbf24" stroke-width="1.5" stroke-opacity=".8"/>'})});CN.forEach(function(c){var a=px(v,CT[c][2],CT[c][1]);if(a[0]<0||a[0]>400||a[1]<0||a[1]>240)return;var isB=S.bases.indexOf(c)>=0;o+='<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+(c===S.activeBase?5.5:isB?4.5:3.5)+'" fill="'+(isB?"#22d3ee":"#fbbf24")+'"/><text x="'+(a[0]+6)+'" y="'+(a[1]-5)+'" fill="#fff" font-size="9" font-weight="700">'+CT[c][0]+'</text>'});rt().forEach(function(p){if(p.c<=0||p.t<20)return;var f=Math.min(1,p.t/(dur(p)-20)),hub=p.a||"İstanbul",a=px(v,CT[hub][2],CT[hub][1]),b=px(v,CT[p.b][2],CT[p.b][1]),x=p.dir?b[0]+(a[0]-b[0])*f:a[0]+(b[0]-a[0])*f,y=p.dir?b[1]+(a[1]-b[1])*f:a[1]+(b[1]-a[1])*f,ang=Math.atan2((p.dir?-1:1)*(b[1]-a[1]),(p.dir?-1:1)*(b[0]-a[0]))*57.3-45;o+='<text x="'+x+'" y="'+y+'" font-size="14" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate('+ang+' '+x+' '+y+')">✈</text>'});return o+'</svg>'}
@@ -304,7 +305,7 @@ function renderSetup(){
   var body="";
   if(step===0){
     body='<b>1/3 · Hikâye & Marka Kimliği</b>'
-      +'<p class="mut" style="margin:6px 0 12px">Eski bir hangar, 200 Mr ₺ başlangıç fonu ve taze bir AOC lisansı masada. Gökyüzünde kendi çağrı kodunla yerini al.</p>'
+      +'<p class="mut" style="margin:6px 0 12px">Eski bir hangar, '+mon(START_CASH)+' başlangıç fonu ve taze bir AOC lisansı masada. Gökyüzünde kendi çağrı kodunla yerini al.</p>'
       +'<div class="row"><input id="cmpName" type="text" value="'+c.name+'" placeholder="Havayolu Adı" style="flex:1;min-width:200px">'
       +'<input id="cmpCode" type="text" value="'+c.code+'" maxlength="3" placeholder="Kod (örn. NA)" style="width:110px;text-transform:uppercase"></div>';
   }else if(step===1){
@@ -312,7 +313,7 @@ function renderSetup(){
       +'<p class="mut" style="margin:6px 0 10px">İlk operasyon merkezini belirle. Tüm hatlar ve gece apronu bu meydandan açılır.</p>'
       +'<div class="setup-grid">'+TRC.map(function(city){
         var on=city===hub;
-        return'<button type="button" class="choice '+(on?"on":"")+'" data-a="stBase" data-v="'+city+'" style="background:'+(on?"linear-gradient(135deg,#2563eb,#1d4ed8)":"#101a30")+';border-color:'+(on?"#60a5fa":"#223866")+';color:'+(on?"#fff":"#e8edf5")+'">'
+        return'<button type="button" class="choice '+(on?"on":"")+'" data-a="stBase" data-v="'+city+'">'
           +'<b style="color:'+(on?"#fff":"#e8edf5")+'">'+CT[city][0]+' · '+city+'</b>'
           +'<span style="font-size:11.5px;color:'+(on?"#dbeafe":"#94a3b8")+'">Yurt içi & dış hat üssü</span></button>';
       }).join("")+'</div>';
@@ -321,10 +322,10 @@ function renderSetup(){
       +'<p class="mut" style="margin:6px 0 10px">İlk uçağını ve ek kasa desteğini seçip seferleri başlat.</p>'
       +'<div class="setup-grid">'+STARTERS.map(function(st){
         var on=c.focus===st.id;
-        return'<button type="button" class="choice '+(on?"on":"")+'" data-a="stFocus" data-v="'+st.id+'" style="background:'+(on?"linear-gradient(135deg,#2563eb,#1d4ed8)":"#101a30")+';border-color:'+(on?"#60a5fa":"#223866")+';color:'+(on?"#fff":"#e8edf5")+'">'
+        return'<button type="button" class="choice '+(on?"on":"")+'" data-a="stFocus" data-v="'+st.id+'">'
           +'<b style="color:'+(on?"#fff":"#e8edf5")+'">'+st.name+'</b>'
           +'<span style="font-size:11.5px;color:'+(on?"#dbeafe":"#94a3b8")+'">'+st.desc+'</span>'
-          +'<span style="margin-top:4px;font-weight:700;color:'+(on?"#86efac":"#34d399")+'">'+(st.bonus?"+"+mon(st.bonus)+" fon":"Standart 200 Mr ₺")+'</span></button>';
+          +'<span style="margin-top:4px;font-weight:700;color:'+(on?"#86efac":"#34d399")+'">'+(st.bonus?"+"+mon(st.bonus)+" fon":"Standart "+mon(START_CASH))+'</span></button>';
       }).join("")+'</div>';
   }
   $("nav").innerHTML="";
