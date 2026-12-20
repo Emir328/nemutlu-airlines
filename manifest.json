@@ -1,0 +1,16 @@
+{
+  "name": "Nemutlu Airlines",
+  "short_name": "Nemutlu Air",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#081226",
+  "theme_color": "#081226",
+  "icons": [
+    {
+      "src": "icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
