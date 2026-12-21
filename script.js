@@ -33,6 +33,23 @@ var STARTERS=[
   {id:"vip",name:"Butik & VIP",desc:"Yüksek marjlı charter · 1x YıldızJet YJ-10",mIdx:6,dest:"Dubai",bonus:4.5e9}
 ];
 
+var AUTH_KEY="nemutlu_users_v1";
+var SESSION_KEY="nemutlu_session_v1";
+var AUTH_UI={mode:"login",err:"",info:"",bootDone:false};
+
+function hashPass(pw){
+  var h=2166136261;
+  for(var i=0;i<pw.length;i++){h^=pw.charCodeAt(i);h=Math.imul(h,16777619)}
+  return "h_"+(h>>>0).toString(16);
+}
+function loadUsers(){
+  try{var raw=JSON.parse(localStorage.getItem(AUTH_KEY)||"{}");return raw&&typeof raw==="object"?raw:{}}catch(e){return{}}
+}
+function saveUsers(u){try{localStorage.setItem(AUTH_KEY,JSON.stringify(u))}catch(e){}}
+function currentUser(){try{return localStorage.getItem(SESSION_KEY)||""}catch(e){return""}}
+function setSession(u){try{if(u)localStorage.setItem(SESSION_KEY,u);else localStorage.removeItem(SESSION_KEY)}catch(e){}}
+function userSaveKey(u){return "nemutlu_save_"+encodeURIComponent(u.toLowerCase())}
+
 function planeArtSvg(c,pn){
   var pal={
     "Dar Gövde":["#0f2952","#1d4ed8","#38bdf8"],
@@ -83,12 +100,24 @@ function cmpName(){return (S&&S.company&&S.company.name)||"Nemutlu Airlines"}
 
 window.resetHavayolu=function(){try{localStorage.removeItem("nemutlu_v4")}catch(e){}location.reload()};
 window.restartGame=function(){
-  try{localStorage.removeItem("nemutlu_v4")}catch(e){}
+  var u=currentUser();
+  if(!u){renderAuth();return;}
+  try{localStorage.removeItem(userSaveKey(u))}catch(e){}
   S=newS();
-  S.company={name:"Nemutlu Airlines",code:"NA",focus:"regional",step:0,done:false};
+  S.company={name:u+" Airlines",code:"NA",focus:"regional",step:0,done:false};
   S.planes=[];
+  S.landings=[];
   save();
   renderSetup();
+};
+window.logoutUser=function(){
+  save();
+  setSession("");
+  AUTH_UI.mode="login";
+  AUTH_UI.err="";
+  AUTH_UI.info="Çıkış yapıldı. Devam etmek için giriş yap.";
+  $("nav").innerHTML="";
+  renderAuth();
 };
 window.toggleLandscape=async function(){
   try{
@@ -100,26 +129,19 @@ window.toggleLandscape=async function(){
 function mkv(){var v=VN[Math.floor(Math.random()*VN.length)],d=CN[Math.floor(Math.random()*(CN.length-1))+1];return{c:v[0],n:v[1],b:d,pax:5+Math.floor(Math.random()*12)}}
 function seedLandings(){return[]}
 function newS(){
-  var s={
+  return{
     money:START_CASH,min:360,day:0,today:0,dl:0,dp:0,df:0,legs:0,nid:0,
     pil:18,cab:30,lv:{t:0,h:0,c:0},sp:{},loans:[],
-    led:{rev:0,cost:0,sp:0,sal:0,loan:0},vip:[],planes:[],
+    led:{rev:0,cost:0,sp:0,sal:0,loan:0},vip:[mkv(),mkv()],planes:[],
     bases:["İstanbul"],activeBase:"İstanbul",landings:seedLandings(),
     company:{name:"Nemutlu Airlines",code:"NA",focus:"regional",step:0,done:false},
     tab:"home",ui:{cat:"Popüler",mt:"Avrupa",sub:{spons:"Ulusal Lig",bank:"Krediler",base:"Üsler"},q:"",la:[5e8,1e9,2e9],vs:0,newr:false,np:0,nd:"Malaga",nb:"İzmir"}
   };
-  s.vip=[mkv(),mkv()];
-  [["Ankara",1535],["Malaga",1146],["Dublin",1816]].forEach(function(item,idx){
-    var p=mkp(idx===0?0:1,s);
-    route(p,item[0],s);p.fn=item[1];p.t=25+idx*18;s.planes.push(p);
-  });
-  return s;
 }
-var S=null;
+var S=newS();
 function mkp(m,ref){var id=(ref?ref.nid++:(S?S.nid++:0));return{m:m,id:id,c:100,age:Math.floor(Math.random()*8),t:0,dir:0,a:null,b:null,price:0,fn:0,busy:0,dep:360,fee:0}}
 function dist(a,b){var p=CT[a],q=CT[b],y=(p[1]-q[1])*111,x=(p[2]-q[2])*84;return Math.sqrt(x*x+y*y)}
 function base(km){return Math.round((2400+km*4.8)/100)*100}
-function route(p,d,ref){var hub=(ref&&ref.activeBase)||(S&&S.activeBase)||"İstanbul";p.a=hub;p.b=d;p.price=base(dist(hub,d));p.fn=100+Math.floor(Math.random()*2900);p.t=0}
 function safeS(raw){
   var b=newS();
   if(!raw||typeof raw!=="object")return b;
@@ -133,9 +155,18 @@ function safeS(raw){
   if(!raw.company||typeof raw.company!=="object")raw.company=b.company;
   return raw;
 }
-try{var sv=localStorage.getItem("nemutlu_v4");if(sv)S=safeS(JSON.parse(sv))}catch(e){S=null}
-if(!S)S=newS();
-function save(){try{localStorage.setItem("nemutlu_v4",JSON.stringify(S))}catch(e){}}
+function loadUserState(u){
+  try{var raw=localStorage.getItem(userSaveKey(u));if(raw)return safeS(JSON.parse(raw))}catch(e){}
+  var fresh=newS();
+  fresh.company={name:u+" Airlines",code:"NA",focus:"regional",step:0,done:false};
+  fresh.planes=[];fresh.landings=[];
+  return fresh;
+}
+function save(){
+  var u=currentUser();
+  if(!u)return;
+  try{localStorage.setItem(userSaveKey(u),JSON.stringify(S))}catch(e){}
+}
 function mon(n){var a=Math.abs(n),s=n<0?"-":"";if(a>=1e9)return s+"₺ "+(a/1e9).toFixed(2).replace(".",",")+" Mr";if(a>=1e6)return s+"₺ "+(a/1e6).toFixed(a>=1e8?0:1).replace(".",",")+" Mn";return s+"₺ "+Math.round(a).toLocaleString("tr-TR")}
 function tl(n){return"₺ "+Math.round(n).toLocaleString("tr-TR")}
 function tail(p){var pre=(callCode()[0]||"N");return"TC-"+pre+String.fromCharCode(65+(p.id/26|0)%26)+String.fromCharCode(65+p.id%26)}
@@ -150,9 +181,7 @@ function dur(p){return dist(p.a,p.b)/M[p.m].v*60+20}
 function leg(p){
   var m=M[p.m],km=dist(p.a,p.b),r=p.price/base(km),f=Math.max(0.15,Math.min(1,1.55-0.55*r));
   if(p.c<30)f*=0.85;
-  var pax=Math.round(m.s*f*crew().r);
-  var rev=pax*p.price;
-  var fuel=m.s*(km*2.6+950);
+  var pax=Math.round(m.s*f*crew().r),rev=pax*p.price,fuel=m.s*(km*2.6+950);
   return{pax:pax,f:f,km:km,rev:rev,cost:fuel,net:Math.max(300000,rev-fuel)};
 }
 function fixc(p){return M[p.m].p*0.004*(1-S.lv.h*0.12)}
@@ -184,6 +213,31 @@ A.la=function(v){var a=v.split(",");S.ui.la[+a[0]]=+a[1];render()};
 A.ln=function(i){if(S.loans.length)return;var a=S.ui.la[i],L=LOAN[i];if(a>ceil())return;var r=L[2]/100,n=L[3],inst=a*r/(1-Math.pow(1+r,-n));S.money+=a;S.loans.push({amt:a,inst:inst,left:n*30,t:i});render()};
 A.pay=function(i){var l=S.loans[i];if(!l)return;var c=l.inst/30*l.left*1.03;if(S.money<c)return;S.money-=c;S.led.loan+=c;S.loans.splice(i,1);S.cb=(S.cb||0)+25;render()};
 
+/* Üyelik Aksiyonları */
+A.authTab=function(mode){AUTH_UI.mode=mode;AUTH_UI.err="";AUTH_UI.info="";renderAuth()};
+A.authSubmit=function(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  var uEl=$("authUser"),pEl=$("authPass"),cEl=$("authPass2");
+  var username=(uEl&&uEl.value.trim())||"",pass=(pEl&&pEl.value)||"",pass2=(cEl&&cEl.value)||"";
+  if(username.length<3||!/^[a-zA-Z0-9._-]+$/.test(username)){AUTH_UI.err="Kullanıcı adı en az 3 karakter olmalı (harf, rakam, ., _, -).";renderAuth();return}
+  if(pass.length<6){AUTH_UI.err="Şifre en az 6 karakter olmalı.";renderAuth();return}
+  var key=username.toLowerCase(),users=loadUsers();
+  if(AUTH_UI.mode==="register"){
+    if(pass!==pass2){AUTH_UI.err="Şifreler eşleşmiyor. Lütfen kontrol et.";renderAuth();return}
+    if(users[key]){AUTH_UI.err="Bu kullanıcı adı zaten kayıtlı. Giriş Yap sekmesini kullan.";renderAuth();return}
+    users[key]={username:username,hash:hashPass(pass),createdAt:Date.now()};
+    saveUsers(users);setSession(username);S=loadUserState(username);
+    AUTH_UI.err="";AUTH_UI.info="";save();render();return;
+  }
+  var rec=users[key];
+  if(!rec){AUTH_UI.err="Üyelik bulunamadı. Önce Üye Ol sekmesinden hesap açmalısın.";renderAuth();return}
+  if(rec.hash!==hashPass(pass)){AUTH_UI.err="Şifre hatalı.";renderAuth();return}
+  setSession(rec.username);S=loadUserState(rec.username);
+  AUTH_UI.err="";AUTH_UI.info="";
+  if(S.company&&S.company.done)nav();
+  render();
+};
+
 /* Kurulum Sihirbazı Aksiyonları */
 A.stNext=function(){if(S.company.step<2){S.company.step++;renderSetup()}else A.stFinish()};
 A.stBack=function(){if(S.company.step>0){S.company.step--;renderSetup()}};
@@ -194,18 +248,12 @@ A.stFinish=function(){
   var rawName=(inp&&inp.value.trim())||S.company.name||"Nemutlu Airlines";
   var rawCode=((codeInp&&codeInp.value.trim().toUpperCase())||S.company.code||"NA").replace(/[^A-Z0-9]/g,"").slice(0,3)||"NA";
   var st=STARTERS.find(function(x){return x.id===S.company.focus})||STARTERS[0];
-  var hub=S.activeBase||"İstanbul";
-  var dest=st.dest===hub?"Ankara":st.dest;
-
-  S.company.name=rawName;
-  S.company.code=rawCode;
-  S.company.done=true;
+  var hub=S.activeBase||"İstanbul",dest=st.dest===hub?"Ankara":st.dest;
+  S.company.name=rawName;S.company.code=rawCode;S.company.done=true;
   S.money=START_CASH+st.bonus;
   S.day=0;S.min=360;S.today=0;S.dl=0;S.dp=0;S.df=0;S.legs=0;
   S.bases=[hub];S.activeBase=hub;S.planes=[];S.loans=[];S.sp={};
-  S.led={rev:0,cost:0,sp:0,sal:0,loan:0};
-  S.landings=seedLandings();
-
+  S.led={rev:0,cost:0,sp:0,sal:0,loan:0};S.landings=[];
   var p=mkp(st.mIdx);
   if(M[st.mIdx].c!=="Özel Jet"){p.a=hub;p.b=dest;p.price=base(dist(hub,dest));p.fn=101;p.t=30}
   S.planes.push(p);
@@ -283,7 +331,7 @@ function shop(){var c=S.ui.cat,L=M.map(function(m,i){return[m,i]}).filter(functi
 function fleetList(){var q=(S.ui.q||"").toLowerCase(),cc=callCode();return'<div class="g3">'+S.planes.map(function(p,i){return[p,i]}).filter(function(x){var p=x[0];return!q||(tail(p)+M[p.m].n+M[p.m].pn+(p.b||"")).toLowerCase().indexOf(q)>=0}).map(function(x){var p=x[0],i=x[1],mod=M[p.m],st=p.busy>0?"Özel uçuşta":p.c<=0?"Bakımda":p.a?cc+" "+p.fn+" · "+CT[p.a][0]+"–"+CT[p.b][0]:"Boşta";return'<div class="pc">'+planeArtSvg(mod.c,tail(p))+'<div><div class="row sp"><b>'+mod.n+'</b><span class="tag '+(p.c<40?"g":"")+'">'+st+'</span></div><div class="bar"><i style="width:'+Math.round(p.c)+'%;background:'+(p.c<40?"#e11d48":"var(--ok)")+'"></i></div><div class="mut" style="margin-top:4px">Kondisyon %'+Math.round(p.c)+' · '+p.age+' yaş · '+mod.pn+'</div><div class="row" style="margin-top:8px"><button class="am" data-a="fix" data-v="'+i+'" '+(p.c>=100?"disabled":"")+'>Bakım '+mon(fixc(p))+'</button>'+(p.a||p.busy>0?"":'<button class="gh" data-a="sell" data-v="'+i+'">Sat</button>')+'</div></div></div>'}).join("")+'</div>'}
 function fleet(){return'<div class="row sp" style="margin-bottom:10px"><span class="bh2"><b>✈</b>Filo '+reg().length+'/'+cap()+' kapı</span><button class="gr" data-a="go" data-v="shop">Uçak Al</button></div><input type="text" oninput="A.q(this.value)" placeholder="Uçak, PN, kuyruk kodu ya da şehir ara" value="'+S.ui.q+'" style="width:100%;margin-bottom:10px"><div id="fl">'+fleetList()+'</div>'}
 function crewT(){var c=crew(),mo=Math.round(60+40*c.r),sal=S.pil*12e6+S.cab*5e6;function box(t,sub,have,need,k,col,cost){var f=have>=need;return'<div class="card"><div class="row sp"><div><b style="color:var(--ok);font-size:17px">'+t+'</b> <span class="mut">'+sub+'</span></div><span class="tag '+(f?"ok":"g")+'">'+(f?"Tam Kadro":"Eksik kadro")+'</span></div><div style="font-size:22px;margin:4px 0"><b>'+have+'</b> <span class="mut">/ '+need+'</span></div><div class="bar"><i style="width:'+Math.min(100,have/Math.max(1,need)*100)+'%;background:'+col+'"></i></div><div class="row" style="margin-top:10px"><button data-a="hire" data-v="'+k+'" style="margin-left:auto">+ 10 '+t.split(" ")[0]+' Al · '+mon(cost*10)+'</button></div></div>'}return'<div class="sb"><div class="side"><div style="background:var(--amb);color:#1b1500;border-radius:12px;padding:10px"><b>Uçuş Ekibi</b><br>'+(S.pil+S.cab)+' kişi</div><div style="padding:6px">Moral <b style="font-size:24px;color:#34d399">'+mo+'</b><div class="bar"><i style="width:'+mo+'%"></i></div><div class="mut" style="color:#9fb0d4;margin-top:6px">Aylık Maaş</div><b style="color:var(--amb)">'+mon(sal)+'</b></div></div><div>'+box("Pilotlar","Kokpit Ekibi",S.pil,c.np,"p","#2563eb",12e6)+box("Kabin Ekibi","Amir ve Hostesler",S.cab,c.nc,"c","#d6336c",5e6)+'</div></div>'}
-function baseT(){var t=S.ui.sub.base,lv=S.lv,s=seg("base",["Üsler","Geliştirmeler"]);if(t==="Üsler"){var avail=CN.filter(function(c){return S.bases.indexOf(c)<0});if(avail.indexOf(S.ui.nb)<0)S.ui.nb=avail[0]||"İstanbul";var cost=baseCost();var list=S.bases.map(function(city){var on=city===S.activeBase;return'<div class="base-item"><div><b>'+CT[city][0]+' · '+city+'</b>'+(on?' <span class="tag ok">Aktif Üs</span>':' <span class="tag y">Üs</span>')+'</div>'+(on?'':'<button class="gh" onclick="A.setBase(\''+city+'\')">Aktif Yap</button>')+'</div>'}).join("");var form=avail.length?'<div class="row" style="margin-top:10px">'+sel(avail,S.ui.nb,"nb")+'<button class="gr" onclick="A.mkBase()" '+(S.money<cost?"disabled":"")+'>Yeni Üs Kur ('+mon(cost)+')</button></div>':'<div class="mut" style="margin-top:10px">Tüm şehirlerde üssün var.</div>';return s+'<div class="card"><b>Üs Yönetimi</b><div class="mut">Toplam '+S.bases.length+' üs · Kapı kapasitesi: '+cap()+' uçak</div>'+list+form+'<div class="row" style="margin-top:12px"><button class="gh" onclick="restartGame()">Şirketi Sıfırla & Baştan Kur</button></div></div>'}function up(k,n,d,now,next){var l=lv[k],mx=l>=5;return'<div class="pc">'+planeArtSvg("Dar Gövde","SV-"+l)+'<div><b>'+n+'</b><div class="mut">'+d+'</div><div class="bar"><i style="width:'+(l*20)+'%;background:#fbbf24"></i></div><div class="st" style="margin-top:8px"><small>ŞİMDİ</small>'+now+'</div>'+(mx?'<div class="g" style="margin-top:8px">Tamamlandı</div>':'<div class="st" style="margin-top:6px"><small>SONRAKİ</small>'+next+'</div><div class="row sp" style="margin-top:8px"><b>'+mon(UP(k))+'</b><button data-a="up" data-v="'+k+'" '+(S.money<UP(k)?"disabled":"")+'>↑ Seviye '+(l+1)+'</button></div>')+'</div></div>'}return s+'<div class="st3" style="margin-bottom:10px"><div class="st"><small>Yolcu Uçağı</small><b>'+reg().length+'/'+cap()+'</b></div><div class="st"><small>Özel Uçak</small><b>'+prv().length+'/4</b></div><div class="st"><small>Tesis Seviyesi</small><b>'+(lv.t+lv.h+lv.c)+'/15</b></div></div><div class="g3">'+up("t","Terminal Kapıları","Yolcu uçağı filo kapasitesi","En fazla "+cap()+" uçak","En fazla "+(cap()+6*Math.max(1,S.bases.length))+" uçak")+up("h","Bakım Hangarı","Bakım daha ucuz","Bakım -%"+(lv.h*12),"Bakım -%"+((lv.h+1)*12))+up("c","CIP Salonu","Özel uçuş gelirleri","Özel uçuş +%"+(lv.c*20),"Özel uçuş +%"+((lv.c+1)*20))+'</div>'}
+function baseT(){var t=S.ui.sub.base,lv=S.lv,s=seg("base",["Üsler","Geliştirmeler"]);if(t==="Üsler"){var avail=CN.filter(function(c){return S.bases.indexOf(c)<0});if(avail.indexOf(S.ui.nb)<0)S.ui.nb=avail[0]||"İstanbul";var cost=baseCost(),u=currentUser();var list=S.bases.map(function(city){var on=city===S.activeBase;return'<div class="base-item"><div><b>'+CT[city][0]+' · '+city+'</b>'+(on?' <span class="tag ok">Aktif Üs</span>':' <span class="tag y">Üs</span>')+'</div>'+(on?'':'<button class="gh" onclick="A.setBase(\''+city+'\')">Aktif Yap</button>')+'</div>'}).join("");var form=avail.length?'<div class="row" style="margin-top:10px">'+sel(avail,S.ui.nb,"nb")+'<button class="gr" onclick="A.mkBase()" '+(S.money<cost?"disabled":"")+'>Yeni Üs Kur ('+mon(cost)+')</button></div>':'<div class="mut" style="margin-top:10px">Tüm şehirlerde üssün var.</div>';return s+'<div class="card"><b>Üs Yönetimi</b><div class="mut">Toplam '+S.bases.length+' üs · Kapı kapasitesi: '+cap()+' uçak</div>'+list+form+'<div class="row" style="margin-top:12px"><button class="gh" onclick="restartGame()">Şirketi Sıfırla & Baştan Kur</button>'+(u?'<button class="gh" onclick="logoutUser()">Çıkış ('+u+')</button>':'')+'</div></div>'}function up(k,n,d,now,next){var l=lv[k],mx=l>=5;return'<div class="pc">'+planeArtSvg("Dar Gövde","SV-"+l)+'<div><b>'+n+'</b><div class="mut">'+d+'</div><div class="bar"><i style="width:'+(l*20)+'%;background:#fbbf24"></i></div><div class="st" style="margin-top:8px"><small>ŞİMDİ</small>'+now+'</div>'+(mx?'<div class="g" style="margin-top:8px">Tamamlandı</div>':'<div class="st" style="margin-top:6px"><small>SONRAKİ</small>'+next+'</div><div class="row sp" style="margin-top:8px"><b>'+mon(UP(k))+'</b><button data-a="up" data-v="'+k+'" '+(S.money<UP(k)?"disabled":"")+'>↑ Seviye '+(l+1)+'</button></div>')+'</div></div>'}return s+'<div class="st3" style="margin-bottom:10px"><div class="st"><small>Yolcu Uçağı</small><b>'+reg().length+'/'+cap()+'</b></div><div class="st"><small>Özel Uçak</small><b>'+prv().length+'/4</b></div><div class="st"><small>Tesis Seviyesi</small><b>'+(lv.t+lv.h+lv.c)+'/15</b></div></div><div class="g3">'+up("t","Terminal Kapıları","Yolcu uçağı filo kapasitesi","En fazla "+cap()+" uçak","En fazla "+(cap()+6*Math.max(1,S.bases.length))+" uçak")+up("h","Bakım Hangarı","Bakım daha ucuz","Bakım -%"+(lv.h*12),"Bakım -%"+((lv.h+1)*12))+up("c","CIP Salonu","Özel uçuş gelirleri","Özel uçuş +%"+(lv.c*20),"Özel uçuş +%"+((lv.c+1)*20))+'</div>'}
 function sponsT(){var t=S.ui.sub.spons,tabs=["Ulusal Lig","Spor ve Etkinlik","Markalar","Reklam","Sözleşmelerim"],get=0,pay=S.loans.reduce(function(a,l){return a+l.inst},0)+S.pil*12e6+S.cab*5e6;OF.forEach(function(o,i){if(S.sp[i])get+=o[2]});var list=OF.map(function(o,i){return[o,i]}).filter(function(x){return t==="Sözleşmelerim"?S.sp[x[1]]:x[0][0]===t}).map(function(x){var o=x[0],i=x[1];return'<div class="card row sp"><div><b>'+o[1]+'</b><div class="mut">Aylık '+mon(o[2])+'</div><div class="g">İtibar +'+o[3]+'</div></div><button class="'+(S.sp[i]?"gh":"gr")+'" data-a="sp" data-v="'+i+'">'+(S.sp[i]?"İptal":"Anlaş")+'</button></div>'}).join("")||'<div class="card mut">Sözleşme yok.</div>';var lg=t==="Ulusal Lig"?'<div class="card"><b>Ulusal Lig</b> <span class="mut">8. sezon</span><table><tr><th>#</th><th>Kulüp</th><th>P</th></tr>'+LG.map(function(c,i){return'<tr'+(i<3?' class="hl"':"")+'><td>'+(i+1)+'</td><td>'+c[0]+'</td><td><b>'+c[1]+'</b></td></tr>'}).join("")+'</table></div>':"";return seg("spons",tabs)+'<div class="row sp mut" style="margin-bottom:8px"><span>Ödediğin <b class="r">'+mon(pay)+'/ay</b></span><span>Aldığın <b class="g">'+mon(get)+'/ay</b></span></div><div class="grid"><div>'+lg+'</div><div>'+list+'</div></div>'}
 function vipT(){var v=S.vip[S.ui.vs]||S.vip[0],km=dist(S.activeBase||"İstanbul",v.b),k=1+0.2*S.lv.c,fee=(4.5e6+km*v.pax*950)*k;var jets=S.planes.map(function(p,i){return[p,i]}).filter(function(x){return isP(x[0])});var leftHtml=S.vip.map(function(q,i){var f=(4.5e6+dist(S.activeBase||"İstanbul",q.b)*q.pax*950)*k;return'<div class="card" data-a="vs" data-v="'+i+'" style="cursor:pointer;'+(i===S.ui.vs?"border:2px solid var(--ac)":"")+'"><span class="tag" style="background:#ede4ff;color:#6d28d9">'+q.c+'</span><div class="row sp" style="margin-top:6px"><b>'+q.n+'</b><b class="g">'+mon(f)+'</b></div><div class="mut">'+CT[S.activeBase||"İstanbul"][0]+' → '+CT[q.b][0]+' · '+q.pax+' kişi</div></div>'}).join("");var rightHtml=jets.length?jets.map(function(x){var p=x[0],mod=M[p.m],ok=!(p.busy>0)&&mod.k>=km&&mod.s>=v.pax;return'<div class="card row sp"><div><b>'+tail(p)+' · '+mod.pn+'</b><div class="mut">'+mod.n+' · '+mod.s+' koltuk</div></div><button data-a="vg" data-v="'+x[1]+'" '+(ok?"":"disabled")+'>Onayla</button></div>'}).join(""):'<div class="card mut">Özel jetin yok. <button class="gh" data-a="go" data-v="shop">Mağazadan al</button></div>';return'<div class="grid"><div><div class="bh2"><b>VIP</b>Talepler '+S.vip.length+'</div><div style="margin-top:8px">'+leftHtml+'</div></div><div><div class="row" style="margin-bottom:8px"><div class="st" style="flex:1"><small>Mesafe</small><b>'+Math.round(km)+' km</b></div><div class="st" style="flex:1"><small>Ücret</small><b class="g">'+tl(fee)+'</b></div></div>'+rightHtml+'</div></div>'}
 function gauge(sc){var a=-90+sc/1000*180,col=sc<550?"#e5484d":sc<700?"#f5a524":sc<850?"#8ccf4d":"#16a34a";return'<svg viewBox="0 0 200 110" style="width:70%;display:block;margin:0 auto"><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="#cbd5e1" stroke-width="16" stroke-linecap="round"/><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="'+col+'" stroke-width="16" stroke-linecap="round" stroke-dasharray="'+(sc/1000*251)+' 300"/><line x1="100" y1="100" x2="100" y2="36" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" transform="rotate('+a+' 100 100)"/><circle cx="100" cy="100" r="6" fill="#1e293b"/></svg>'}
@@ -292,6 +340,28 @@ var VW={"Türkiye":[25,45,35,43],"Avrupa":[-12,60,24,60],"Dünya":[-80,70,15,60]
 function px(v,lon,lat){return[(lon-v[0])/(v[1]-v[0])*400,(v[3]-lat)/(v[3]-v[2])*240]}
 function mapSvg(){var v=VW[S.ui.mt],o='<svg viewBox="0 0 400 240">',i;for(i=0;i<9;i++)o+='<line x1="0" x2="400" y1="'+(i*30)+'" y2="'+(i*30)+'" stroke="#163b6e"/><line y1="0" y2="240" x1="'+(i*50)+'" x2="'+(i*50)+'" stroke="#163b6e"/>';S.bases.forEach(function(bCity){var h=px(v,CT[bCity][2],CT[bCity][1]);rt().forEach(function(p){if((p.a||"İstanbul")!==bCity)return;var b=px(v,CT[p.b][2],CT[p.b][1]);o+='<line x1="'+h[0]+'" y1="'+h[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#fbbf24" stroke-width="1.5" stroke-opacity=".8"/>'})});CN.forEach(function(c){var a=px(v,CT[c][2],CT[c][1]);if(a[0]<0||a[0]>400||a[1]<0||a[1]>240)return;var isB=S.bases.indexOf(c)>=0;o+='<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+(c===S.activeBase?5.5:isB?4.5:3.5)+'" fill="'+(isB?"#22d3ee":"#fbbf24")+'"/><text x="'+(a[0]+6)+'" y="'+(a[1]-5)+'" fill="#fff" font-size="9" font-weight="700">'+CT[c][0]+'</text>'});rt().forEach(function(p){if(p.c<=0||p.t<20)return;var f=Math.min(1,p.t/(dur(p)-20)),hub=p.a||"İstanbul",a=px(v,CT[hub][2],CT[hub][1]),b=px(v,CT[p.b][2],CT[p.b][1]),x=p.dir?b[0]+(a[0]-b[0])*f:a[0]+(b[0]-a[0])*f,y=p.dir?b[1]+(a[1]-b[1])*f:a[1]+(b[1]-a[1])*f,ang=Math.atan2((p.dir?-1:1)*(b[1]-a[1]),(p.dir?-1:1)*(b[0]-a[0]))*57.3-45;o+='<text x="'+x+'" y="'+y+'" font-size="14" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate('+ang+' '+x+' '+y+')">✈</text>'});return o+'</svg>'}
 function mapT(){var air=rt().filter(function(p){return p.t>=20&&p.c>0}).length,ds={};rt().forEach(function(p){ds[p.b]=1});var ints=Object.keys(ds).filter(function(c){return TRC.indexOf(c)<0}).length,hub=S.activeBase||"İstanbul";return'<div class="grid"><div><div class="seg">'+["Türkiye","Avrupa","Dünya"].map(function(k){return'<button data-a="mt" data-v="'+k+'" class="'+(S.ui.mt===k?"on":"")+'">'+k+'</button>'}).join("")+'</div><div class="map" id="mp">'+mapSvg()+'</div></div><div class="dk"><b style="font:700 28px ui-monospace,monospace;color:#22d3ee">'+CT[hub][0]+'</b> <b>'+hub+' Havalimanı</b><div class="mut" style="color:#9fb0d4">Aktif üs · '+S.bases.length+' üs kurulu</div><div class="st3" style="margin-top:12px;grid-template-columns:1fr 1fr"><div class="st"><b>'+rt().length+'</b><small>Hat</small></div><div class="st"><b>'+ints+'</b><small>Yurt dışı</small></div><div class="st"><b>'+air+'</b><small>Havada</small></div><div class="st"><b>'+Object.keys(ds).length+'</b><small>İniş hakkı</small></div></div></div></div>'}
+
+function renderAuth(){
+  $("nav").innerHTML="";
+  var brandEl=document.querySelector(".nm b");if(brandEl)brandEl.textContent="Nemutlu Airlines";
+  if($("sub"))$("sub").textContent="AOC Üyelik Kapısı";
+  if($("cash"))$("cash").textContent="₺ 0";
+  var isReg=AUTH_UI.mode==="register";
+  $("main").innerHTML='<div class="auth-wrap">'
+    +'<div class="auth-hero"><small>Havayolu Portalı · 2026</small><h1>'+(isReg?"Yeni Üyelik Aç":"Operasyona Giriş")+'</h1><p>'
+    +(isReg?"Hesabını oluştur, şifreni doğrula ve 7,5 Mr ₺ başlangıçla kendi havayolunu kur.":"Üyeliğinle giriş yap; şirketini ve filonu kaldığın yerden sürdür.")
+    +'</p></div>'
+    +'<form class="auth-body" onsubmit="A.authSubmit(event)">'
+    +'<div class="auth-tabs"><button type="button" class="'+(!isReg?"on":"")+'" data-a="authTab" data-v="login">Giriş Yap</button>'
+    +'<button type="button" class="'+(isReg?"on":"")+'" data-a="authTab" data-v="register">Üye Ol</button></div>'
+    +(AUTH_UI.err?'<div class="auth-err">'+AUTH_UI.err+'</div>':'')
+    +(AUTH_UI.info?'<div class="auth-ok">'+AUTH_UI.info+'</div>':'')
+    +'<div class="auth-field"><label>Kullanıcı Adı</label><input id="authUser" type="text" autocomplete="username" placeholder="örn. emir_air"></div>'
+    +'<div class="auth-field"><label>Şifre</label><input id="authPass" type="password" autocomplete="'+(isReg?"new-password":"current-password")+'" placeholder="En az 6 karakter"></div>'
+    +(isReg?'<div class="auth-field"><label>Şifre Tekrar (Kontrol)</label><input id="authPass2" type="password" autocomplete="new-password" placeholder="Şifreyi tekrar gir"></div>':'')
+    +'<button type="submit" class="'+(isReg?"gr":"")+'" style="width:100%;margin-top:4px">'+(isReg?"Üye Ol & Şirket Kur":"Giriş Yap & Devam Et")+'</button>'
+    +'</form></div>';
+}
 
 function renderSetup(){
   var c=S.company||{name:"Nemutlu Airlines",code:"NA",focus:"regional",step:0,done:false};
@@ -337,6 +407,9 @@ function renderSetup(){
 }
 
 function render(){
+  if(!AUTH_UI.bootDone)return;
+  var u=currentUser();
+  if(!u){renderAuth();return;}
   if(!S.company||!S.company.done){renderSetup();return;}
   if(!$("nav").innerHTML.trim())nav();
   var f={home:home,map:mapT,routes:routes,shop:shop,fleet:fleet,crew:crewT,base:baseT,spons:sponsT,vip:vipT,bank:bankT2}[S.tab]||home;
@@ -350,7 +423,7 @@ $("nav").onclick=$("main").onclick;
 $("main").onchange=function(e){var s=e.target.dataset.s;if(!s)return;if(s.indexOf("la")===0)A.la(e.target.value);else if(A[s])A[s](e.target.value)};
 
 setInterval(function(){
-  if(!S.company||!S.company.done)return;
+  if(!AUTH_UI.bootDone||!currentUser()||!S.company||!S.company.done)return;
   S.min++;
   if(S.min>=1440){S.min=0;S.day++;S.today=0;S.dl=0;S.dp=0;S.df=0;var sal=(S.pil*12e6+S.cab*5e6)/30;S.money-=sal;S.led.sal+=sal;OF.forEach(function(o,i){if(S.sp[i]){S.money+=o[2]/30;S.led.sp+=o[2]/30}});S.loans=S.loans.filter(function(l){S.money-=l.inst/30;S.led.loan+=l.inst/30;l.left--;if(l.left<=0)S.cb=(S.cb||0)+25;return l.left>0})}
   var cr=crew(),landingChanged=false;
@@ -385,4 +458,31 @@ setInterval(function(){
   if(landingChanged||S.min%10===0)save();
 },500);
 
-render();
+function startBootAndApp(){
+  var boot=document.createElement("div");
+  boot.className="boot-screen";
+  boot.innerHTML='<div class="boot-plane">✈</div>'
+    +'<div><b style="font-size:20px;letter-spacing:.3px">Nemutlu Airlines</b><div id="bootTxt" style="color:#cbd5e1;font-size:12.5px;margin-top:4px">Slot ve AOC sistemleri hazırlanıyor...</div></div>'
+    +'<div class="boot-bar"><i id="bootFill"></i></div>';
+  document.body.appendChild(boot);
+  var steps=[[28,"Havalimanı koordinatları yükleniyor..."],[62,"2026 ekonomi ve filo verileri kontrol ediliyor..."],[90,"Üyelik doğrulama kapısı açılıyor..."],[100,"Hazır"]];
+  var idx=0;
+  var t=setInterval(function(){
+    var st=steps[idx++];
+    if(!st){
+      clearInterval(t);
+      AUTH_UI.bootDone=true;
+      boot.classList.add("hide");
+      setTimeout(function(){boot.remove()},500);
+      var u=currentUser();
+      if(!u){renderAuth();}
+      else{S=loadUserState(u);if(S.company&&S.company.done)nav();render();}
+      return;
+    }
+    var fill=$("bootFill"),txt=$("bootTxt");
+    if(fill)fill.style.width=st[0]+"%";
+    if(txt)txt.textContent=st[1];
+  },340);
+}
+
+startBootAndApp();
