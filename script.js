@@ -98,13 +98,7 @@ window.toggleLandscape=async function(){
 };
 
 function mkv(){var v=VN[Math.floor(Math.random()*VN.length)],d=CN[Math.floor(Math.random()*(CN.length-1))+1];return{c:v[0],n:v[1],b:d,pax:5+Math.floor(Math.random()*12)}}
-function seedLandings(){
-  return [
-    {amt:1872852,fn:1146,from:"IST",to:"AGP",pn:"PN-AN20"},
-    {amt:1956324,fn:1816,from:"IST",to:"DUB",pn:"PN-BK08"},
-    {amt:1377231,fn:522,from:"AYT",to:"STR",pn:"PN-TR75"}
-  ];
-}
+function seedLandings(){return[]}
 function newS(){
   var s={
     money:START_CASH,min:360,day:0,today:0,dl:0,dp:0,df:0,legs:0,nid:0,
@@ -135,7 +129,7 @@ function safeS(raw){
   if(!Array.isArray(raw.vip)||!raw.vip.length)raw.vip=[mkv(),mkv()];
   if(!Array.isArray(raw.bases)||!raw.bases.length)raw.bases=["İstanbul"];
   if(!raw.activeBase||!CT[raw.activeBase])raw.activeBase=raw.bases[0];
-  if(!Array.isArray(raw.landings)||!raw.landings.length)raw.landings=seedLandings();
+  if(!Array.isArray(raw.landings))raw.landings=[];
   if(!raw.company||typeof raw.company!=="object")raw.company=b.company;
   return raw;
 }
@@ -261,9 +255,11 @@ function airportSvg(){
     +stands+planes+'</svg>';
 }
 function landingsHtml(){
-  var cc=callCode();
-  return (S.landings||[]).slice(0,3).map(function(r){
-    return '<div class="feed-card"><span class="feed-ic">🛬</span><div class="feed-meta"><span class="feed-amt">+'+tl(r.amt)+'</span> · '+cc+' '+r.fn+' indi · '+r.from+' → '+r.to+' <span class="pn-tag">'+r.pn+'</span></div></div>';
+  var cc=callCode(),now=Date.now();
+  var list=(S.landings||[]).filter(function(r){return r&&r.ts&&(now-r.ts)<7500}).slice(0,2);
+  return list.map(function(r){
+    var fading=(now-r.ts)>6000?" out":"";
+    return '<div class="feed-card'+fading+'"><span class="feed-ic">🛬</span><div class="feed-meta"><span class="feed-amt">+'+mon(r.amt)+'</span> · '+cc+' '+r.fn+' '+r.from+'→'+r.to+' <span class="pn-tag">'+r.pn+'</span></div></div>';
   }).join("");
 }
 function brd(){var cr=crew(),cc=callCode();return rt().sort(function(a,b){return b.dep-a.dep}).slice(0,6).map(function(p){var s=p.c<=0?'<span class="tag g">Bakım</span>':cr.r<1?'<span class="tag g">Ekip Eksik</span>':p.t<20?'<span class="tag y">Yerde</span>':'<span class="tag">Havada</span>';var d=p.dir?p.a:p.b;return'<div class="br"><span>'+hm(p.dep)+'</span><em>'+cc+' '+p.fn+'</em><span>'+CT[d][0]+' · '+M[p.m].pn+'</span>'+s+'</div>'}).join("")||'<div class="br"><span style="grid-column:1/5">Henüz hat yok</span></div>'}
@@ -357,7 +353,7 @@ setInterval(function(){
   if(!S.company||!S.company.done)return;
   S.min++;
   if(S.min>=1440){S.min=0;S.day++;S.today=0;S.dl=0;S.dp=0;S.df=0;var sal=(S.pil*12e6+S.cab*5e6)/30;S.money-=sal;S.led.sal+=sal;OF.forEach(function(o,i){if(S.sp[i]){S.money+=o[2]/30;S.led.sp+=o[2]/30}});S.loans=S.loans.filter(function(l){S.money-=l.inst/30;S.led.loan+=l.inst/30;l.left--;if(l.left<=0)S.cb=(S.cb||0)+25;return l.left>0})}
-  var cr=crew();
+  var cr=crew(),landingChanged=false;
   S.planes.forEach(function(p){
     if(p.busy>0){p.busy--;if(p.busy===0)S.money+=p.fee;return}
     if(!p.a||isP(p)||p.c<=0||cr.r<1)return;
@@ -370,17 +366,23 @@ setInterval(function(){
       S.dl++;S.dp+=l.pax;S.df+=l.f;S.legs++;p.c=Math.max(0,p.c-0.6);
       var fromCode=p.dir?CT[p.b][0]:CT[p.a||"İstanbul"][0];
       var toCode=p.dir?CT[p.a||"İstanbul"][0]:CT[p.b][0];
-      S.landings.unshift({amt:payout,fn:p.fn,from:fromCode,to:toCode,pn:M[p.m].pn});
-      if(S.landings.length>6)S.landings.length=6;
+      S.landings.unshift({amt:payout,fn:p.fn,from:fromCode,to:toCode,pn:M[p.m].pn,ts:Date.now()});
+      if(S.landings.length>3)S.landings.length=3;
+      landingChanged=true;
       p.dir=p.dir?0:1;p.dep=S.min;
     }
   });
+  if(S.landings&&S.landings.length){
+    var nowTs=Date.now();
+    var nextL=S.landings.filter(function(r){return r&&r.ts&&(nowTs-r.ts)<7500});
+    if(nextL.length!==S.landings.length){S.landings=nextL;landingChanged=true;}
+  }
   top_();
   var t=S.tab;
   if(t==="home")homeUp();
   else if(t==="fleet"&&document.activeElement.tagName!=="INPUT"){$("fl").innerHTML=fleetList()}
   else if(t==="map"){$("mp").innerHTML=mapSvg()}
-  save();
+  if(landingChanged||S.min%10===0)save();
 },500);
 
 render();
