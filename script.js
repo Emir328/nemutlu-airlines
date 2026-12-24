@@ -36,6 +36,7 @@ var STARTERS=[
 var AUTH_KEY="nemutlu_users_v1";
 var SESSION_KEY="nemutlu_session_v1";
 var AUTH_UI={mode:"login",err:"",info:"",bootDone:false};
+var DEV_UI={open:false,taps:0,lastTap:0};
 
 function hashPass(pw){
   var h=2166136261;
@@ -158,6 +159,7 @@ function safeS(raw){
   var b=newS();
   if(!raw||typeof raw!=="object")return b;
   for(var k in b)if(raw[k]===undefined||raw[k]===null)raw[k]=b[k];
+  if(!Number.isFinite(Number(raw.money)))raw.money=b.money;
   if(!Array.isArray(raw.planes))raw.planes=[];
   if(!Array.isArray(raw.loans))raw.loans=[];
   raw.loans.forEach(function(l){
@@ -269,6 +271,27 @@ A.pay=function(i){
   if(S.money<c)return;
   S.money-=c;S.led.loan+=c;S.loans.splice(i,1);S.cb=(S.cb||0)+25;
   render();
+};
+
+/* Gizli Geliştirici Kasa Paneli */
+A.devToggle=function(force){
+  DEV_UI.open=typeof force==="boolean"?force:!DEV_UI.open;
+  renderDevModal();
+};
+A.devAddMoney=function(amt){
+  var n=Number(amt);
+  if(!Number.isFinite(n)||n===0)return;
+  S.money+=n;
+  if(n>0){S.today+=n;S.led.rev+=n;}
+  save();
+  render();
+};
+A.devCustomMoney=function(){
+  var el=$("devAmt");
+  if(!el)return;
+  var n=Number(el.value);
+  if(!Number.isFinite(n)||n===0)return;
+  A.devAddMoney(n);
 };
 
 /* Üyelik Aksiyonları */
@@ -453,6 +476,30 @@ function px(v,lon,lat){return[(lon-v[0])/(v[1]-v[0])*400,(v[3]-lat)/(v[3]-v[2])*
 function mapSvg(){var v=VW[S.ui.mt],o='<svg viewBox="0 0 400 240">',i;for(i=0;i<9;i++)o+='<line x1="0" x2="400" y1="'+(i*30)+'" y2="'+(i*30)+'" stroke="#163b6e"/><line y1="0" y2="240" x1="'+(i*50)+'" x2="'+(i*50)+'" stroke="#163b6e"/>';S.bases.forEach(function(bCity){var h=px(v,CT[bCity][2],CT[bCity][1]);rt().forEach(function(p){if((p.a||"İstanbul")!==bCity)return;var b=px(v,CT[p.b][2],CT[p.b][1]);o+='<line x1="'+h[0]+'" y1="'+h[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#fbbf24" stroke-width="1.5" stroke-opacity=".8"/>'})});CN.forEach(function(c){var a=px(v,CT[c][2],CT[c][1]);if(a[0]<0||a[0]>400||a[1]<0||a[1]>240)return;var isB=S.bases.indexOf(c)>=0;o+='<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+(c===S.activeBase?5.5:isB?4.5:3.5)+'" fill="'+(isB?"#22d3ee":"#fbbf24")+'"/><text x="'+(a[0]+6)+'" y="'+(a[1]-5)+'" fill="#fff" font-size="9" font-weight="700">'+CT[c][0]+'</text>'});rt().forEach(function(p){if(p.c<=0||p.t<20)return;var f=Math.min(1,p.t/(dur(p)-20)),hub=p.a||"İstanbul",a=px(v,CT[hub][2],CT[hub][1]),b=px(v,CT[p.b][2],CT[p.b][1]),x=p.dir?b[0]+(a[0]-b[0])*f:a[0]+(b[0]-a[0])*f,y=p.dir?b[1]+(a[1]-b[1])*f:a[1]+(b[1]-a[1])*f,ang=Math.atan2((p.dir?-1:1)*(b[1]-a[1]),(p.dir?-1:1)*(b[0]-a[0]))*57.3-45;o+='<text x="'+x+'" y="'+y+'" font-size="14" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate('+ang+' '+x+' '+y+')">✈</text>'});return o+'</svg>'}
 function mapT(){var air=rt().filter(function(p){return p.t>=20&&p.c>0}).length,ds={};rt().forEach(function(p){ds[p.b]=1});var ints=Object.keys(ds).filter(function(c){return TRC.indexOf(c)<0}).length,hub=S.activeBase||"İstanbul";return'<div class="grid"><div><div class="seg">'+["Türkiye","Avrupa","Dünya"].map(function(k){return'<button data-a="mt" data-v="'+k+'" class="'+(S.ui.mt===k?"on":"")+'">'+k+'</button>'}).join("")+'</div><div class="map" id="mp">'+mapSvg()+'</div></div><div class="dk"><b style="font:700 28px ui-monospace,monospace;color:#22d3ee">'+CT[hub][0]+'</b> <b>'+hub+' Havalimanı</b><div class="mut" style="color:#9fb0d4">Aktif üs · '+S.bases.length+' üs kurulu</div><div class="st3" style="margin-top:12px;grid-template-columns:1fr 1fr"><div class="st"><b>'+rt().length+'</b><small>Hat</small></div><div class="st"><b>'+ints+'</b><small>Yurt dışı</small></div><div class="st"><b>'+air+'</b><small>Havada</small></div><div class="st"><b>'+Object.keys(ds).length+'</b><small>İniş hakkı</small></div></div></div></div>'}
 
+function renderDevModal(){
+  var old=$("devModal");
+  if(!DEV_UI.open){if(old)old.remove();return;}
+  if(!old){
+    old=document.createElement("div");
+    old.id="devModal";
+    old.className="dev-backdrop";
+    document.body.appendChild(old);
+  }
+  old.innerHTML='<div class="dev-box">'
+    +'<div class="row sp"><b>Geliştirici Kasa Paneli</b><button type="button" class="gh" onclick="A.devToggle(false)">✕</button></div>'
+    +'<div class="mut" style="margin:6px 0 10px">Test için kasa ekleme/çıkarma (kayıt otomatik kaydedilir).</div>'
+    +'<div class="row" style="margin-bottom:10px">'
+    +'<button type="button" class="gr" onclick="A.devAddMoney(100e6)">+100 Mn</button>'
+    +'<button type="button" class="gr" onclick="A.devAddMoney(1e9)">+1 Mr</button>'
+    +'<button type="button" class="am" onclick="A.devAddMoney(5e9)">+5 Mr</button>'
+    +'<button type="button" class="gh" onclick="A.devAddMoney(-1e9)">-1 Mr</button>'
+    +'</div>'
+    +'<div class="row">'
+    +'<input id="devAmt" type="number" step="1000000" placeholder="Özel tutar (örn. 250000000)" style="flex:1">'
+    +'<button type="button" onclick="A.devCustomMoney()">Ekle</button>'
+    +'</div></div>';
+}
+
 function renderAuth(){
   $("nav").innerHTML="";
   var brandEl=document.querySelector(".nm b");if(brandEl)brandEl.textContent="Nemutlu Airlines";
@@ -473,6 +520,7 @@ function renderAuth(){
     +(isReg?'<div class="auth-field"><label>Şifre Tekrar (Kontrol)</label><input id="authPass2" type="password" autocomplete="new-password" placeholder="Şifreyi tekrar gir"></div>':'')
     +'<button type="submit" class="'+(isReg?"gr":"")+'" style="width:100%;margin-top:4px">'+(isReg?"Üye Ol & Şirket Kur":"Giriş Yap & Devam Et")+'</button>'
     +'</form></div>';
+  renderDevModal();
 }
 
 function renderSetup(){
@@ -516,6 +564,7 @@ function renderSetup(){
     +'<button type="button" class="gr" data-a="stNext">'+(step<2?"Devam Et ›":"Şirketi Kur & Uç")+'</button></div>'
     +'</div></div></div>';
   top_();
+  renderDevModal();
 }
 
 function render(){
@@ -528,11 +577,28 @@ function render(){
   $("main").innerHTML=f();
   if(S.tab==="home")homeUp();
   top_();save();
+  renderDevModal();
 }
 
 $("main").onclick=function(e){var b=e.target.closest("[data-a]");if(b&&A[b.dataset.a]){e.preventDefault();A[b.dataset.a](b.dataset.v)}};
 $("nav").onclick=$("main").onclick;
 $("main").onchange=function(e){var s=e.target.dataset.s;if(!s)return;if(s.indexOf("la")===0)A.la(e.target.value);else if(A[s])A[s](e.target.value)};
+
+(function bindSecretLogo(){
+  var logo=document.querySelector(".top .logo");
+  if(!logo)return;
+  logo.style.cursor="pointer";
+  logo.addEventListener("click",function(){
+    var now=Date.now();
+    if(now-DEV_UI.lastTap>1400)DEV_UI.taps=0;
+    DEV_UI.lastTap=now;
+    DEV_UI.taps++;
+    if(DEV_UI.taps>=5){
+      DEV_UI.taps=0;
+      A.devToggle(true);
+    }
+  });
+})();
 
 setInterval(function(){
   if(!AUTH_UI.bootDone||!currentUser()||!S.company||!S.company.done)return;
